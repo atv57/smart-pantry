@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Laptop Display</title>
+<style>
+  body {
+    margin: 0;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 1rem;
+    display: grid;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+    background: white;
+    color: black;
+    text-align: center;
+  }
+
+  #lcd {
+    grid-row: 2;
+    max-width: 100%;
+    margin: 0;
+    font-size: clamp(1.25rem, 8vw, 4rem);
+    line-height: 1.2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #connect {
+    grid-row: 3;
+    align-self: start;
+    margin-top: 1rem;
+  }
+</style>
+</head>
+<body>
+<pre id="lcd" role="status"></pre>
+<button id="connect" type="button">Connect Arduino</button>
+
+<script>
+  const lcd = document.getElementById('lcd');
+  const button = document.getElementById('connect');
+  let port;
+  let reader;
+
+  function show(text) {
+    if (lcd.textContent !== text) lcd.textContent = text;
+  }
+
+  async function readDisplay() {
+    const decoder = new TextDecoder();
+    let pending = '';
+    reader = port.readable.getReader();
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const lines = (pending + decoder.decode(value, { stream: true })).split('\n');
+        pending = lines.pop();
+        if (pending.length > 256) pending = '';
+
+        for (const line of lines) {
+          const frame = /^TRACKER\|([^|]{0,16})\|([^|]{0,16})\|[a-z]+\r?$/.exec(line);
+          if (frame) show(frame[1] + '\n' + frame[2]);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+      reader = undefined;
+    }
+  }
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+
+    if (reader) {
+      try { await reader.cancel(); } catch { /* The port may have disconnected. */ }
+      return;
+    }
+
+    let message = 'Arduino disconnected.';
+    try {
+      const selectedPort = await navigator.serial.requestPort();
+      await selectedPort.open({ baudRate: 9600 });
+      port = selectedPort;
+      button.textContent = 'Disconnect';
+      button.disabled = false;
+      show('Waiting for Arduino…');
+      await readDisplay();
+    } catch (error) {
+      if (port) {
+        message = 'Connection lost. Reconnect the Arduino.';
+      } else if (error.name === 'NotFoundError') {
+        message = '';
+      } else {
+        message = 'Could not connect. Close Serial Monitor and try again.';
+      }
+    } finally {
+      if (port) {
+        try { await port.close(); } catch { /* The port may have disconnected. */ }
+        port = undefined;
+      }
+      button.textContent = 'Connect Arduino';
+      button.disabled = false;
+      show(message);
+    }
+  });
+
+  if (!('serial' in navigator)) {
+    button.disabled = true;
+    show('Open this file in desktop Chrome or Edge to connect.');
+  }
+</script>
+</body>
+</html>
