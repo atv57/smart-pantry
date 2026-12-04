@@ -2,7 +2,7 @@
 
 Smart Pantry is an Arduino prototype for tracking food expiration dates. Turn the knob to scroll through the menu and press the button to select an option. The prototype stores entries in EEPROM and uses a green, yellow, or red LED to show when an item is fresh, expiring soon, or past its date.
 
-[Download the prototype demo](https://github.com/atv57/smart-pantry/releases/tag/demo)
+[Watch the prototype demo on Google Drive](https://drive.google.com/file/d/1yOqsubqmHry7jckzooKUKJPFoZERt_Is/view)
 
 ## Circuit diagram
 
